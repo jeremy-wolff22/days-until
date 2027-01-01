@@ -126,7 +126,7 @@ AI-CQA asks for a tool inside Claude Code that stops Claude at the moment it bre
 
 - **Probity** was not used. Its rule "write the test before the code" is judged by an AI, and AI-CQA allows only its fixed rules. It also needs a second programming language. And it is built on hooks, so the next point holds for it too.
 - **Hooks kept in this repository do not run.** A Claude Code cloud session that has two repositories attached does not run the hooks of either. Every session on this project has two, because each one attaches `ai-cqa` as well. This was tested with a harmless probe: [Issue 16](https://github.com/jeremy-wolff22/days-until/issues/16).
-- **A hook in the session's top folder did run** in that probe. It was not chosen, because that folder is outside the repository. A cloud session starts on a fresh machine, so a hook there would have to be put back by hand in every session.
+- **A hook in the session's top folder did run** in that probe. It was not chosen, because that folder is outside the repository. Nothing kept in this repository can put a hook there. A setup script in the cloud settings might do it. That was not tried.
 - **What the owner chose instead:** "don't switch off a check" was put into the check that GitHub runs. That is the search for switched-off checks. Other rules are still not covered by any tool: for example "write the test before the code", never merging, and never deleting a test.
 - **What this means:** no rule is enforced at the moment Claude edits a file. Rules are enforced later, when GitHub runs the check on the pull request.
 
@@ -136,7 +136,7 @@ AI-CQA asks for a tool inside Claude Code that stops Claude at the moment it bre
 - **Partly enforced** means a tool stops some ways of breaking it. The "Why" column says which.
 - **Instructions only** means it depends on Claude, or the owner, following the rule.
 
-Everything a tool enforces here, it enforces through the full check and the lock on main. So every "Enforced" below has the gap named under "The lock on main": it holds as long as changes to the check's own files are read.
+Everything a tool enforces here, it enforces through the full check and the lock on main. So every "Enforced" below has the gap named under "The lock on main": it holds as long as every changed, added or deleted file is looked at.
 
 ### Testing rules
 
