@@ -1,4 +1,7 @@
-"""Tell you how many days until a date you type after the program's name."""
+"""Tell you how many days until a date you type after the program's name.
+
+You can type a name for the date after it.
+"""
 
 from __future__ import annotations
 
@@ -17,10 +20,20 @@ def count(days: int) -> str:
     return "1 day" if days == 1 else f"{days} days"
 
 
-def message_for(text: str, today: date) -> str:
+def clean_name(words: list[str]) -> str:
+    """Join the words of a name with one space between them.
+
+    Blank characters before and after the name are dropped, and each run
+    of them inside it becomes one space. The answer is "" if nothing is left.
+    """
+    return " ".join(" ".join(words).split())
+
+
+def message_for(text: str, today: date, name: str = "") -> str:
     """Return the message for a date typed as YYYY-MM-DD.
 
-    Spaces before and after the date are ignored.
+    Blank characters before and after the date are ignored. With a name,
+    the message says the name and puts the date in brackets after it.
     Raises ValueError if the text is not a real date in that form.
     """
     text = text.strip()
@@ -28,25 +41,41 @@ def message_for(text: str, today: date) -> str:
         raise ValueError(text)
     year, month, day = (int(part) for part in text.split("-"))
     target = date(year, month, day)
+    what = f"{name} ({target})" if name else f"{target}"
     days = (target - today).days
     if days > 0:
-        return f"{count(days)} until {target}."
+        return f"{count(days)} until {what}."
     if days == 0:
-        return f"{target} is today."
-    return f"{target} was {count(-days)} ago."
+        return f"{what} is today."
+    return f"{what} was {count(-days)} ago."
+
+
+def show(line: str) -> None:
+    """Print one line on normal output.
+
+    A character that the output cannot show is printed as a question mark.
+    """
+    encoding = getattr(sys.stdout, "encoding", None)
+    if encoding:
+        line = line.encode(encoding, errors="replace").decode(encoding)
+    print(line)
 
 
 def main(args: list[str], today: date | None = None) -> int:
     """Run the program. Return 0 if it worked, 1 if the input was bad.
 
+    The first argument is the date. Every argument after it is the name.
     "Today" is the computer's own date, in its own time zone.
     """
     if today is None:
         today = date.today()
     try:
-        if len(args) != 1:
-            raise ValueError("type exactly one date")
-        print(message_for(args[0], today))
+        if not args:
+            raise ValueError("no date was typed")
+        name = clean_name(args[1:])
+        if DATE_FORM.fullmatch(name):
+            raise ValueError("the name is in the date form")
+        show(message_for(args[0], today, name))
     except ValueError:
         print(BAD_INPUT)
         return 1

@@ -12,8 +12,8 @@ select = ["E", "W", "F", "B", "I", "UP", "SIM"]
 
 [tool.ruff.lint.per-file-ignores]
 # UP017 asks for a newer spelling of "UTC" in test 7.1. It is style only.
-# The 18 tests that match REQUIREMENTS.md must not be edited, so this one
-# rule is off for this one file.
+# The 18 oldest tests must not be edited, so this one rule is off for
+# this one file.
 "test_days_until.py" = ["UP017"]
 
 [tool.mypy]

@@ -3,7 +3,7 @@
 This page says how the program is tested and reviewed, and which rules a tool really enforces.
 
 - **Process:** this project follows **AI-CQA version 3**. AI-CQA is the owner's process for building and checking apps with Claude. It is kept in a private repository, `ai-cqa`.
-- **Setup so far:** Setup A0, the documents and rules, is done. Setup A1, the automatic checks and the lock on main, is built: all three groups, each with its own self-test. The short review that AI-CQA asks for at the end of a setup step comes at the end of session 3. Its result is not on this page.
+- **Setup so far:** Setup A0, the documents and rules, is done. Setup A1, the automatic checks and the lock on main, is built: all three groups, each with its own self-test. The short review that AI-CQA asks for at the end of a setup step is done. Its result is in [Issue 27](https://github.com/jeremy-wolff22/days-until/issues/27).
 - **This repository is public.** Anyone can read its files, commits, pull requests and Issues. Nothing personal, and no password or key, may be put in any of them.
 
 ## Starting point
@@ -23,7 +23,7 @@ It was done in session 3, before Setup A1, on main at `152aa39`. Two fresh revie
 - **Both material problems are fixed** by extra tests, in `test_extra.py`. A fresh reviewer reviewed six of them and found no material problem. The seventh was added after that review, to fix one of its minor findings. It was not part of that review.
 - **The minor findings:**
   - Fixed: GitHub now runs the checks on pull requests too. Tests now cover extra characters after the date and digits that are not 0 to 9.
-  - Open, because they need a change to the requirements: [Issue 21](https://github.com/jeremy-wolff22/days-until/issues/21), [Issue 5](https://github.com/jeremy-wolff22/days-until/issues/5), [Issue 8](https://github.com/jeremy-wolff22/days-until/issues/8). They wait for the owner's next AI-CQA chat.
+  - Three needed a change to the requirements: [Issue 21](https://github.com/jeremy-wolff22/days-until/issues/21), [Issue 5](https://github.com/jeremy-wolff22/days-until/issues/5), [Issue 8](https://github.com/jeremy-wolff22/days-until/issues/8). The owner approved new requirements in session 4, and session 5 put them here.
   - One is a choice the owner already made: see item 3 under "Where this project differs".
 
 ## Testing strategy
@@ -39,15 +39,16 @@ It was done in session 3, before Setup A1, on main at `152aa39`. Two fresh revie
 - **The code layout check** (Ruff) makes sure the code is laid out in one fixed way.
 - **The type check** (mypy) makes sure each value is the kind of thing the code says it is, for example a number and not text.
 - **The search for switched-off checks** looks for marks that tell one of these tools to look away, and for lines in the GitHub workflow file that can hide a failed step. The workflow file tells GitHub what to run.
-- **The tests:** 55 in all.
-  - 18 in `test_days_until.py`: one for each row of the Tests table in `REQUIREMENTS.md`.
-  - 7 in `test_extra.py`: the extra tests from the first independent review. They have no rows in `REQUIREMENTS.md` yet: [Issue 14](https://github.com/jeremy-wolff22/days-until/issues/14).
-  - 30 in `test_check.py`: tests of `check.py` itself.
+- **The tests:** 80 in all.
+  - 18 in `test_days_until.py`: the 18 oldest rows of the Tests table in `REQUIREMENTS.md`, 1.1 to 7.1.
+  - 7 in `test_extra.py`: rows 1.3 and 5.9 to 5.14. They came from the first independent review.
+  - 25 in `test_name_the_date.py`: rows 5.15, 5.16, 6.2, 7.2 and 8.1 to 10.5. Most are for giving the date a name.
+  - 30 in `test_check.py`: tests of `check.py` itself. They have no rows in the table.
 - **Two checks are looser for one file.** For `test_days_until.py`, one linter style rule is off ([Issue 11](https://github.com/jeremy-wolff22/days-until/issues/11)), and the type check does not ask for type notes. The reason: those 18 tests must not be edited without an approved requirement change. Both settings are in `pyproject.toml`.
 - **A hole is a failure.** The full check fails if any test is skipped, is marked "expected to fail", or if no test ran.
-- **Same answer every day:** each test sets its own "today". The only exception is the four tests that type the real command: they run on the computer's real date. The one that types a good date works out the expected answer itself.
+- **Same answer every day:** each test sets its own "today". The only exception is the seven tests that type the real command: they run on the computer's real date. The four that type a good date work out the expected answer themselves.
 - **On GitHub:** the full check runs on every push and on every pull request, on Linux with Python 3.12.
-- **Not run anywhere:** Windows and Mac. On Windows the full check fails on purpose, because one test is skipped there: [Issue 6](https://github.com/jeremy-wolff22/days-until/issues/6).
+- **Not run anywhere:** Windows and Mac. On Windows the full check fails. Two tests, 7.1 and 7.2, are skipped there, and a skipped test fails the check on purpose. Tests 8.6, 9.9 and 9.10 would most likely fail there too, because they compare the line ending exactly and Windows ends a line differently. That was seen in a simulation on Linux, not on Windows: [Issue 6](https://github.com/jeremy-wolff22/days-until/issues/6).
 - **Known gaps** are kept in this repository's [GitHub Issues](https://github.com/jeremy-wolff22/days-until/issues).
 
 ### Which tests check each requirement
@@ -56,15 +57,19 @@ AI-CQA asks for a "Test" column beside each requirement. `REQUIREMENTS.md` has t
 
 | Requirement | Tests |
 |---|---|
-| 1 | 1.1, 1.2 |
+| 1 | 1.1, 1.2, 1.3 |
 | 2 | 2.1 |
 | 3 | 3.1, 3.2 |
 | 4 | 4.1, 4.2, 4.3, 5.3, 5.4 |
-| 5 | 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8 |
-| 6 | 5.5, 5.6, 5.7, 5.8, 6.1 |
-| 7 | 7.1 |
+| 5 | 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 10.1, 10.2, 10.3, 10.4, 10.5 |
+| 6 | 1.3, 5.5, 5.6, 5.7, 5.10, 5.13, 5.14, 5.15, 5.16, 6.1, 6.2 |
+| 7 | 7.1, 7.2 |
+| 8 | 8.1, 8.2, 8.3, 8.4, 8.5, 8.6 |
+| 9 | 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10 |
+| 10 | 5.8, 5.11, 9.8, 10.1, 10.2, 10.3, 10.4, 10.5 |
+| 11 | 1.3, 5.9, 5.10, 5.11, 8.6, 9.9, 9.10 |
 
-If this table and `REQUIREMENTS.md` ever disagree, `REQUIREMENTS.md` is right. The 7 extra tests are not in this table. Each one says in its own text which requirement it supports: 1, 5 or 6.
+If this table and `REQUIREMENTS.md` ever disagree, `REQUIREMENTS.md` is right. Requirement 11 is also checked by every test in `test_name_the_date.py`: `REQUIREMENTS.md` says how, under its Tests table.
 
 ### What Setup A1 left out
 
@@ -186,7 +191,7 @@ Everything a tool enforces here, it enforces through the full check and the lock
 
 **Not decided, only how things are:**
 
-8. **There is no brief and no design note.** AI-CQA makes these its stages 1 and 3. No next step is planned. The owner has not yet chosen between accepting this and planning the work; it is a question for the next AI-CQA chat.
+8. **There is no brief for the program as a whole, and no design note.** Only the feature "name the date" has a brief: `docs/BRIEF-name-the-date.md`. AI-CQA makes these its stages 1 and 3. No next step is planned. The owner has not yet chosen between accepting this and planning the work; it is a question for the next AI-CQA chat.
 9. **The code was built before Setup A0.** AI-CQA expects Setup A0 to come first. This is also why the first independent review came late.
 10. **`ai-cqa` was not attached read-only in session 3.** AI-CQA asks for read-only access. The session's own setup attached it, and the access looked like write access. Nothing was written there. See the last row of the process rules.
 11. **The reviewers were not fully cut off.** Each reviewer is a fresh helper that gets only the files it needs. But each one reported that its session also showed it this project's `CLAUDE.md`, and some saw a few lines of the session's chat. None said it used them.
@@ -207,7 +212,7 @@ The program is not installed anywhere. "Release" means a change joins main.
 
 ## User guide for the owner
 
-**Use the program.** In a terminal (the window where you type commands), go to the project's folder and type `python days_until.py 2026-12-25`, with your own date.
+**Use the program.** In a terminal (the window where you type commands), go to the project's folder and type `python days_until.py 2026-12-25`, with your own date. To give the date a name, type it after the date: `python days_until.py 2026-12-25 Christmas`.
 
 **Look over a pull request** (a proposed change):
 1. Read Claude's report. "Ready for release" and "Your action" come first.

@@ -1,8 +1,7 @@
-"""Extra tests. They have no row in the Tests table of REQUIREMENTS.md yet.
+"""Tests for rows 1.3 and 5.9 to 5.14 of the Tests table in REQUIREMENTS.md.
 
-test_days_until.py has one test for each row of that table. The tests here
-were added after the first independent review, which found gaps those rows
-leave open. Each test says which requirement it supports.
+They were added after the first independent review, which found gaps the
+18 oldest tests leave open. Each test says which requirement it supports.
 """
 
 from __future__ import annotations
@@ -78,7 +77,7 @@ class TestTheTypedCommand(unittest.TestCase):
         self.assertEqual(type_command(), (THE_MESSAGE + "\n", 1))
 
     def test_typed_command_with_two_dates(self) -> None:
-        # Supports requirements 5 and 6: exactly one date is typed.
+        # Supports requirements 5 and 10: a second date is bad input.
         shown = type_command("2026-12-25", "2026-12-26")
         self.assertEqual(shown, (THE_MESSAGE + "\n", 1))
 
