@@ -1,5 +1,7 @@
 """Tell you how many days until a date you type after the program's name."""
 
+from __future__ import annotations
+
 import re
 import sys
 from datetime import date
@@ -10,12 +12,12 @@ BAD_INPUT = "Please type a real date like 2026-12-25."
 DATE_FORM = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
-def count(days):
+def count(days: int) -> str:
     """Return "1 day" for one day and "N days" for any other number."""
     return "1 day" if days == 1 else f"{days} days"
 
 
-def message_for(text, today):
+def message_for(text: str, today: date) -> str:
     """Return the message for a date typed as YYYY-MM-DD.
 
     Spaces before and after the date are ignored.
@@ -34,7 +36,7 @@ def message_for(text, today):
     return f"{target} was {count(-days)} ago."
 
 
-def main(args, today=None):
+def main(args: list[str], today: date | None = None) -> int:
     """Run the program. Return 0 if it worked, 1 if the input was bad.
 
     "Today" is the computer's own date, in its own time zone.
