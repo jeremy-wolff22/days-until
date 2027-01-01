@@ -48,7 +48,7 @@ It was done in session 3, before Setup A1, on main at `152aa39`. Two fresh revie
 - **A hole is a failure.** The full check fails if any test is skipped, is marked "expected to fail", or if no test ran.
 - **Same answer every day:** each test sets its own "today". The only exception is the seven tests that type the real command: they run on the computer's real date. The four that type a good date work out the expected answer themselves.
 - **On GitHub:** the full check runs on every push and on every pull request, on Linux with Python 3.12.
-- **Not run anywhere:** Windows and Mac. On Windows the full check fails on purpose, because two tests, 7.1 and 7.2, are skipped there: [Issue 6](https://github.com/jeremy-wolff22/days-until/issues/6).
+- **Not run anywhere:** Windows and Mac. On Windows the full check fails. Two tests, 7.1 and 7.2, are skipped there, and a skipped test fails the check on purpose. Tests 8.6, 9.9 and 9.10 would most likely fail there too, because they compare the line ending exactly and Windows ends a line differently. That was seen in a simulation on Linux, not on Windows: [Issue 6](https://github.com/jeremy-wolff22/days-until/issues/6).
 - **Known gaps** are kept in this repository's [GitHub Issues](https://github.com/jeremy-wolff22/days-until/issues).
 
 ### Which tests check each requirement
