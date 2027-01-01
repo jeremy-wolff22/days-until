@@ -1,10 +1,16 @@
 """Run this project's checks.
 
-    python check.py fast    the linter, the code layout and the type check
+    python check.py fast    the linter, the code layout, the type check,
+                            and a search for switched-off checks
     python check.py full    those, and all the tests
 
 The full check passes only if every test ran and passed. A skipped test,
 or no tests at all, makes it fail: a check with a hole in it is not complete.
+
+"Switched-off checks" are marks that tell a tool to look away: a comment
+that makes the linter, the type check or the layout check skip a line or a
+file, and a step in the GitHub file that is allowed to fail. Fix the problem
+the tool reports instead.
 
 The tools must be installed first:
 
@@ -13,6 +19,7 @@ The tools must be installed first:
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import unittest
@@ -28,6 +35,22 @@ STATIC_STEPS = [
     ("Type check", [sys.executable, "-m", "mypy"]),
 ]
 MODES = ("fast", "full")
+
+# Comments that make a checking tool skip a line or a whole file.
+LOOK_AWAY_COMMENT = re.compile(
+    r"#\s*(?:(?:ruff|flake8)\s*:\s*)?noqa"
+    r"|#\s*type\s*:\s*ignore"
+    r"|#\s*mypy\s*:\s*ignore-errors"
+    r"|#\s*pyright\s*:\s*ignore"
+    r"|#\s*fmt\s*:\s*(?:off|skip)",
+    re.IGNORECASE,
+)
+# Ways to let a step in a GitHub workflow file fail without failing the run.
+ALLOWED_TO_FAIL = re.compile(
+    r"continue-on-error\s*:\s*true|\|\|\s*true\b", re.IGNORECASE
+)
+# Folders that are not this project's own code.
+NOT_OURS = ("venv", "__pycache__")
 
 
 def run_steps(steps: list[tuple[str, list[str]]]) -> list[str]:
@@ -64,6 +87,38 @@ def run_tests(folder: Path, stream: TextIO | None = None) -> tuple[bool, str]:
     return ran > 0 and passed == ran, counts
 
 
+def project_files(folder: Path) -> list[Path]:
+    """Return the project's own files: no tool folders, no hidden folders.
+
+    The .github folder is hidden, but it is ours, so it is kept.
+    """
+    found = []
+    for path in sorted(folder.rglob("*")):
+        above = path.relative_to(folder).parts[:-1]
+        hidden = any(part.startswith(".") and part != ".github" for part in above)
+        if path.is_file() and not hidden and not any(p in NOT_OURS for p in above):
+            found.append(path)
+    return found
+
+
+def find_switched_off_checks(folder: Path) -> list[str]:
+    """Return one line of plain text for each switched-off check in a folder."""
+    found = []
+    for path in project_files(folder):
+        name = path.relative_to(folder).as_posix()
+        if path.suffix == ".py":
+            pattern, what = LOOK_AWAY_COMMENT, "a comment that makes a tool look away"
+        elif name.startswith(".github/workflows/") and path.suffix in (".yml", ".yaml"):
+            pattern, what = ALLOWED_TO_FAIL, "a step that is allowed to fail"
+        else:
+            continue
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        for number, line in enumerate(lines, start=1):
+            if pattern.search(line):
+                found.append(f"{name}, line {number}: {what}")
+    return found
+
+
 def main(args: list[str]) -> int:
     """Run the checks. Return 0 if all passed, 1 if any failed, 2 if misused."""
     if len(args) != 1 or args[0] not in MODES:
@@ -71,6 +126,13 @@ def main(args: list[str]) -> int:
         return 2
     mode = args[0]
     failed = run_steps(STATIC_STEPS)
+    print("\n=== Switched-off checks ===", flush=True)
+    switched_off = find_switched_off_checks(HERE)
+    if switched_off:
+        print("\n".join(switched_off))
+        failed.append("Switched-off checks")
+    else:
+        print("None found.")
     counts = None
     if mode == "full":
         print("\n=== Tests ===", flush=True)

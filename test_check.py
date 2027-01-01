@@ -73,6 +73,95 @@ class TestRunTests(unittest.TestCase):
         self.assertIn("0 run", counts)
 
 
+# The marks are put together from two pieces here, so that this file does
+# not hold one itself: the search also reads this file.
+HASH = "#"
+LOOK_AWAY_COMMENTS = [
+    f"x = 1  {HASH} noqa",
+    f"x = 1  {HASH}noqa: E501",
+    f"{HASH} ruff: noqa",
+    f"{HASH} flake8: noqa",
+    f"x = 1  {HASH} type: ignore",
+    f"x = 1  {HASH} type: ignore[arg-type]",
+    f"x = 1  {HASH}  TYPE:ignore",
+    f"{HASH} mypy: ignore-errors",
+    f"x = 1  {HASH} pyright: ignore",
+    f"{HASH} fmt: off",
+    f"x = [1,2]  {HASH} fmt: skip",
+]
+ALLOWED_TO_FAIL = [
+    "        continue-on-error: true",
+    "      - run: python check.py full || true",
+]
+HARMLESS_LINES = [
+    "x = 1  # a plain comment about types and formats",
+    "ignore = 'noqa'",
+    "continue_on_error = True",
+]
+
+
+class TestSwitchedOffChecks(unittest.TestCase):
+    def search(self, files: dict[str, str]) -> list[str]:
+        """Write the files into a throwaway folder and search it."""
+        with tempfile.TemporaryDirectory() as folder:
+            for name, text in files.items():
+                path = Path(folder, name)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+            return check.find_switched_off_checks(Path(folder))
+
+    def test_a_clean_project_has_none(self) -> None:
+        files = {
+            "program.py": "\n".join(HARMLESS_LINES) + "\n",
+            ".github/workflows/tests.yml": "      - run: python check.py full\n",
+        }
+        self.assertEqual(self.search(files), [])
+
+    def test_each_comment_that_makes_a_tool_look_away_is_found(self) -> None:
+        for comment in LOOK_AWAY_COMMENTS:
+            with self.subTest(comment=comment):
+                found = self.search({"program.py": f"y = 2\n{comment}\n"})
+                self.assertEqual(
+                    found, ["program.py, line 2: a comment that makes a tool look away"]
+                )
+
+    def test_a_step_that_is_allowed_to_fail_is_found(self) -> None:
+        for line in ALLOWED_TO_FAIL:
+            for name in (".github/workflows/tests.yml", ".github/workflows/x.yaml"):
+                with self.subTest(line=line, name=name):
+                    found = self.search({name: f"jobs:\n  a:\n{line}\n"})
+                    self.assertEqual(
+                        found, [f"{name}, line 3: a step that is allowed to fail"]
+                    )
+
+    def test_files_in_folders_are_searched_too(self) -> None:
+        found = self.search({"tools/helper.py": LOOK_AWAY_COMMENTS[0] + "\n"})
+        self.assertEqual(
+            found, ["tools/helper.py, line 1: a comment that makes a tool look away"]
+        )
+
+    def test_folders_that_are_not_ours_are_left_out(self) -> None:
+        marked = LOOK_AWAY_COMMENTS[0] + "\n"
+        files = {
+            "venv/lib/tool.py": marked,
+            ".venv/lib/tool.py": marked,
+            ".git/hooks/sample.py": marked,
+            "__pycache__/old.py": marked,
+        }
+        self.assertEqual(self.search(files), [])
+
+    def test_other_kinds_of_files_are_left_out(self) -> None:
+        files = {
+            "README.md": LOOK_AWAY_COMMENTS[0] + "\n" + ALLOWED_TO_FAIL[0] + "\n",
+            "program.py": ALLOWED_TO_FAIL[0].strip() + "\n",
+            "notes.yml": ALLOWED_TO_FAIL[0] + "\n",
+        }
+        self.assertEqual(self.search(files), [])
+
+    def test_this_project_has_none(self) -> None:
+        self.assertEqual(check.find_switched_off_checks(check.HERE), [])
+
+
 class TestRunSteps(unittest.TestCase):
     def run_steps_quietly(self, steps: list[tuple[str, list[str]]]) -> list[str]:
         with redirect_stdout(io.StringIO()):
@@ -93,13 +182,20 @@ class TestRunSteps(unittest.TestCase):
 
 class TestMain(unittest.TestCase):
     def run_main(
-        self, args: list[str], failed_steps: list[str], tests_ok: bool
+        self,
+        args: list[str],
+        failed_steps: list[str],
+        tests_ok: bool,
+        switched_off: tuple[str, ...] = (),
     ) -> tuple[int, str]:
         """Run check.main with the real steps and tests swapped for fixed answers."""
         out = io.StringIO()
         with (
             mock.patch.object(check, "run_steps", return_value=list(failed_steps)),
             mock.patch.object(check, "run_tests", return_value=(tests_ok, "COUNTS")),
+            mock.patch.object(
+                check, "find_switched_off_checks", return_value=list(switched_off)
+            ),
             redirect_stdout(out),
         ):
             code = check.main(args)
@@ -128,6 +224,15 @@ class TestMain(unittest.TestCase):
                 code, output = self.run_main([mode], ["Linter"], True)
                 self.assertEqual(code, 1)
                 self.assertIn("FAILED: Linter", output)
+                self.assertNotIn("All passed", output)
+
+    def test_a_switched_off_check_gives_exit_code_1(self) -> None:
+        for mode in ("fast", "full"):
+            with self.subTest(mode=mode):
+                code, output = self.run_main([mode], [], True, ("FOUND IT",))
+                self.assertEqual(code, 1)
+                self.assertIn("FOUND IT", output)
+                self.assertIn("FAILED: Switched-off checks", output)
                 self.assertNotIn("All passed", output)
 
     def test_the_fast_check_does_not_run_the_tests(self) -> None:
