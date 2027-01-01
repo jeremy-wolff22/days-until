@@ -11,6 +11,7 @@
 ## Git
 - Work only on a branch. Never work on main.
 - Never merge. I merge.
+- Never change a GitHub setting. I do that myself, with your steps.
 
 ## Scope
 - Do not read or use anything from my other repos or projects, except `ai-cqa`, which is read-only.
