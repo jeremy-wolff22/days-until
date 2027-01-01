@@ -116,6 +116,9 @@ MAY_FAIL_UNSEEN = [
     "      - if: ${{ false }}",
     "        \"if\": github.event_name == 'never'",
     "    IF: false",
+    "        shell: bash -c 'exit 0'",
+    "defaults:",
+    "        working-directory: docs",
 ]
 HARMLESS_PYTHON = [
     "x = 1  # a plain comment about types and formats",
@@ -167,7 +170,7 @@ class TestSwitchedOffChecks(unittest.TestCase):
 
     def test_each_mark_that_makes_a_tool_look_away_is_found(self) -> None:
         for mark in LOOK_AWAY_MARKS:
-            for name in ("program.py", "notes_on_types.pyi"):
+            for name in ("program.py", "notes_on_types.pyi", "notebook.ipynb"):
                 with self.subTest(mark=mark, name=name):
                     found = self.search({name: f"y = 2\n{mark}\n"})
                     self.assertEqual(
@@ -181,11 +184,17 @@ class TestSwitchedOffChecks(unittest.TestCase):
                     found = self.search({name: f"jobs:\n  a:\n{line}\n"})
                     self.assertEqual(
                         found,
-                        [f"{name}, line 3: a step that may fail or be skipped unseen"],
+                        [f"{name}, line 3: a line that can hide a failed step"],
                     )
 
     def test_files_in_folders_are_searched_too(self) -> None:
-        for name in ("tools/helper.py", ".claude/hooks/helper.py", "a/b/c/d.py"):
+        names = (
+            "tools/helper.py",
+            ".claude/hooks/helper.py",
+            "a/b/c/d.py",
+            "tools/venv/deep.py",
+        )
+        for name in names:
             with self.subTest(name=name):
                 found = self.search({name: LOOK_AWAY_MARKS[0] + "\n"})
                 self.assertEqual(
@@ -195,9 +204,17 @@ class TestSwitchedOffChecks(unittest.TestCase):
     def test_folders_that_are_not_ours_are_left_out(self) -> None:
         marked = LOOK_AWAY_MARKS[0] + "\n"
         files = {f"{folder}/lib/tool.py": marked for folder in check.NOT_OURS}
-        files["tools/venv/deep.py"] = marked
-        self.assertEqual(len(files), 7)
+        self.assertEqual(len(files), 6)
         self.assertEqual(self.search(files), [])
+
+    def test_a_broken_link_is_passed_over(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "program.py").write_text(LOOK_AWAY_MARKS[0] + "\n")
+            Path(folder, ".#program.py").symlink_to("points-to-nothing")
+            found = check.find_switched_off_checks(Path(folder))
+        self.assertEqual(
+            found, ["program.py, line 1: a mark that makes a tool look away"]
+        )
 
     def test_other_kinds_of_files_are_left_out(self) -> None:
         files = {
@@ -243,6 +260,26 @@ class TestMissingFullCheck(unittest.TestCase):
                 found = self.search({".github/workflows/tests.yml": step})
                 self.assertEqual(len(found), 1)
                 self.assertIn("python check.py full", found[0])
+
+    def test_what_comes_after_the_step_at_the_same_level_is_fine(self) -> None:
+        for after in ("", "\n\n", "      - run: echo done\n", "\n  other-job:\n"):
+            with self.subTest(after=after):
+                text = "jobs:\n" + THE_STEP + after
+                self.assertEqual(self.search({".github/workflows/tests.yml": text}), [])
+
+    def test_a_step_with_something_added_under_it_does_not_count(self) -> None:
+        for under in (
+            "        | cat\n",
+            "\n        | cat\n",
+            "        shell: bash -c 'exit 0'\n",
+            "        env:\n          A: b\n",
+            "       # a comment\n",
+        ):
+            with self.subTest(under=under):
+                text = "jobs:\n" + THE_STEP + under
+                found = self.search({".github/workflows/tests.yml": text})
+                self.assertEqual(len(found), 1)
+                self.assertIn("nothing added under it", found[0])
 
     def test_another_command_does_not_count(self) -> None:
         for step in ("      - run: python check.py fast\n", "      - run: true\n", ""):

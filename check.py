@@ -10,11 +10,12 @@ or no tests at all, makes it fail: a check with a hole in it is not complete.
 "Switched-off checks" are marks that tell a tool to look away. Fix the
 problem the tool reports instead. The search looks for:
 
-  - in Python files: a mark that makes the linter, the type check or the
-    layout check skip a line, a function or a file;
-  - in the GitHub workflow files: a step that may fail or be skipped without
-    the run failing;
-  - and it wants one workflow step that is exactly "python check.py full".
+  - in Python files, type-note files (.pyi) and notebooks (.ipynb): a mark
+    that makes the linter, the type check or the layout check skip a line,
+    a function or a file;
+  - in the GitHub workflow files: a line that can hide a failed step;
+  - and it wants one workflow step that is exactly "python check.py full",
+    with nothing added under it.
 
 The search is strict on purpose. It reads each line as plain text, so it
 also stops on a harmless line that only looks like a mark, for example one
@@ -25,9 +26,11 @@ reviewer's eye on the pull request:
 
   - Settings. It does not read settings files: a rule that is taken out of
     pyproject.toml, or a new settings file, is not found.
-  - The step that runs it. If the workflow file is changed so that the full
-    check step hides its own result, this search still prints FAILED in the
-    log, but GitHub shows a pass. The same goes for a change to this file.
+  - The step that runs it. The workflow file can be changed so that the full
+    check step hides its own result. GitHub then shows a pass. The search
+    knows some of these changes and prints FAILED in the log, but it cannot
+    know them all, and it may say "None found." So always read a change to
+    a workflow file, or to this file, line by line.
 
 The tools must be installed first:
 
@@ -66,16 +69,19 @@ LOOK_AWAY_MARK = re.compile(
 )
 # Lines in a GitHub workflow file that let a step fail, or skip it, without
 # the run failing: "or else" after a command, "continue-on-error" set to
-# anything but a plain false, and any "if:" condition.
+# anything but a plain false, any "if:" condition, and a line that changes
+# the shell or the folder a step runs in.
 MAY_FAIL_UNSEEN = re.compile(
     r"\|\|"
     r"|continue-on-error(?![\"']?\s*:\s*false\s*$)"
-    r"|^\s*(?:-\s*)?[\"']?if[\"']?\s*:",
+    r"|^\s*(?:-\s*)?[\"']?(?:if|shell|defaults|working-directory)[\"']?\s*:",
     re.IGNORECASE,
 )
 # The one step a workflow file must hold, with nothing added to it.
 FULL_CHECK_STEP = "- run: python check.py full"
-# Folders that are not this project's own files.
+# The kinds of file that can hold a mark for the linter or the type check.
+CODE_FILES = (".py", ".pyi", ".ipynb")
+# Folders at the top of the project that are not this project's own files.
 NOT_OURS = (".git", ".venv", "venv", "__pycache__", ".mypy_cache", ".ruff_cache")
 
 
@@ -116,16 +122,19 @@ def run_tests(folder: Path, stream: TextIO | None = None) -> tuple[bool, str]:
 def project_files(folder: Path) -> list[tuple[str, list[str]]]:
     """Return (name, lines) for each of the project's own files we search.
 
-    Those are the Python files and the GitHub workflow files, in every
-    folder but the ones named in NOT_OURS.
+    Those are the code files and the GitHub workflow files, in every folder
+    but the ones named in NOT_OURS at the top of the project.
     """
     found = []
     for here, folders, files in os.walk(folder):
-        folders[:] = sorted(name for name in folders if name not in NOT_OURS)
+        if Path(here) == folder:
+            folders[:] = [name for name in folders if name not in NOT_OURS]
+        folders.sort()
         for file in sorted(files):
             path = Path(here, file)
             name = path.relative_to(folder).as_posix()
-            if path.suffix in (".py", ".pyi") or is_workflow_file(name):
+            wanted = path.suffix in CODE_FILES or is_workflow_file(name)
+            if wanted and path.is_file():
                 text = path.read_text(encoding="utf-8", errors="replace")
                 found.append((name, text.splitlines()))
     return found
@@ -140,7 +149,7 @@ def find_switched_off_checks(folder: Path) -> list[str]:
     found = []
     for name, lines in project_files(folder):
         if is_workflow_file(name):
-            pattern, what = MAY_FAIL_UNSEEN, "a step that may fail or be skipped unseen"
+            pattern, what = MAY_FAIL_UNSEEN, "a line that can hide a failed step"
         else:
             pattern, what = LOOK_AWAY_MARK, "a mark that makes a tool look away"
         for number, line in enumerate(lines, start=1):
@@ -149,12 +158,29 @@ def find_switched_off_checks(folder: Path) -> list[str]:
     return found
 
 
+def indent(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def has_plain_full_check_step(lines: list[str]) -> bool:
+    """Is the full check step there, with nothing added to it or under it?"""
+    for number, line in enumerate(lines):
+        if line.strip() == FULL_CHECK_STEP:
+            later = [x for x in lines[number + 1 :] if x.strip()]
+            if not later or indent(later[0]) <= indent(line):
+                return True
+    return False
+
+
 def find_missing_full_check(folder: Path) -> list[str]:
     """Return one line of plain text if no workflow file runs the full check."""
     for name, lines in project_files(folder):
-        if is_workflow_file(name) and FULL_CHECK_STEP in (x.strip() for x in lines):
+        if is_workflow_file(name) and has_plain_full_check_step(lines):
             return []
-    return [f'.github/workflows: no file has the plain step "{FULL_CHECK_STEP}"']
+    return [
+        f'.github/workflows: no file has the plain step "{FULL_CHECK_STEP}", '
+        "with nothing added under it"
+    ]
 
 
 def main(args: list[str]) -> int:
