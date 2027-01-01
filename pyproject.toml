@@ -2,6 +2,8 @@
 
 [tool.ruff]
 target-version = "py312"
+# Check Python files only, not the code examples inside documents.
+extend-exclude = ["*.md"]
 
 [tool.ruff.lint]
 # E, W: layout slips. F: mistakes such as unused names. B: likely bugs.
@@ -17,6 +19,8 @@ select = ["E", "W", "F", "B", "I", "UP", "SIM"]
 [tool.mypy]
 python_version = "3.12"
 files = ["."]
+# Folders that may hold the installed tools are not this project's code.
+exclude = ['^\.?venv/']
 strict = true
 
 [[tool.mypy.overrides]]
