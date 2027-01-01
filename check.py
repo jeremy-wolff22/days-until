@@ -20,9 +20,14 @@ The search is strict on purpose. It reads each line as plain text, so it
 also stops on a harmless line that only looks like a mark, for example one
 inside quotes. Reword such a line.
 
-It is a search, not a lock. It does not read settings files: a rule that is
-taken out of pyproject.toml, or a new settings file, is not found. Those
-changes show in the pull request and need a reviewer's eye.
+It is a search, not a lock. Two kinds of change get past it, and need a
+reviewer's eye on the pull request:
+
+  - Settings. It does not read settings files: a rule that is taken out of
+    pyproject.toml, or a new settings file, is not found.
+  - The step that runs it. If the workflow file is changed so that the full
+    check step hides its own result, this search still prints FAILED in the
+    log, but GitHub shows a pass. The same goes for a change to this file.
 
 The tools must be installed first:
 
