@@ -20,7 +20,7 @@ It was done in session 3, before Setup A1, on main at `152aa39`. Two fresh revie
 - **The review of the code and tests** found 2 material and 4 minor problems.
   - Material 1: no test checked the real wording of the bad-input message. The tests borrowed the message from the program itself.
   - Material 2: no test ran the program the way a person types it.
-- **Both material problems are fixed** by extra tests, in `test_extra.py`. A fresh reviewer reviewed six of them and found no material problem. The seventh was added after that review, to fix one of its minor findings. No reviewer has seen that one test.
+- **Both material problems are fixed** by extra tests, in `test_extra.py`. A fresh reviewer reviewed six of them and found no material problem. The seventh was added after that review, to fix one of its minor findings. It was not part of that review.
 - **The minor findings:**
   - Fixed: GitHub now runs the checks on pull requests too. Tests now cover extra characters after the date and digits that are not 0 to 9.
   - Open, because they need a change to the requirements: [Issue 21](https://github.com/jeremy-wolff22/days-until/issues/21), [Issue 5](https://github.com/jeremy-wolff22/days-until/issues/5), [Issue 8](https://github.com/jeremy-wolff22/days-until/issues/8). They wait for the owner's next AI-CQA chat.
@@ -99,13 +99,17 @@ The owner set it in session 3. It is a GitHub setting, called a branch protectio
 
 **The lock does not ask that a branch is up to date with main.** Two changes can each pass alone and still break main together. Step 9 of the release checklist covers this: after each merge, GitHub's full check must pass on main.
 
-**One gap in the lock.** The check that must pass is made of files in this repository, and a pull request can change those files too. These changes can weaken the check without GitHub blocking them:
+**One gap in the lock.** The check that must pass is made of files in this repository, and a pull request can change those files too. Changes like these can weaken the check without GitHub blocking them:
 
 - a change to the GitHub workflow file, `check.py`, `pyproject.toml` or `requirements-dev.txt`;
 - a new settings file for one of the tools, such as `ruff.toml` or `mypy.ini`;
+- a change to `.gitignore`, the list of files Git leaves out. The linter skips the files named there;
+- a new Python file named after a tool, such as `ruff.py` or `mypy.py`. Python then runs that file in place of the real tool;
 - a test file that is changed or deleted.
 
-One such change was tried on a test branch: the full check step was told to hide its own result. The log said FAILED, but [GitHub showed a pass](https://github.com/jeremy-wolff22/days-until/actions/runs/53119064022). So the lock only holds if somebody reads these changes. The user guide below says how.
+**These are examples. The list is not complete, and cannot be:** reviewers found a new kind each time they looked. So the rule is wider than the list. Every file a pull request changes, adds or deletes gets looked at, and a file nobody expected is a reason to stop and ask.
+
+One such change was tried on a test branch: the full check step was told to hide its own result. The log said FAILED, but [GitHub showed a pass](https://github.com/jeremy-wolff22/days-until/actions/runs/53119064022). So the lock only holds if somebody reads the changes. The user guide below says how.
 
 ## The merge test
 
@@ -122,8 +126,8 @@ AI-CQA asks for a tool inside Claude Code that stops Claude at the moment it bre
 
 - **Probity** was not used. Its rule "write the test before the code" is judged by an AI, and AI-CQA allows only its fixed rules. It also needs a second programming language. And it is built on hooks, so the next point holds for it too.
 - **Hooks kept in this repository do not run.** A Claude Code cloud session that has two repositories attached does not run the hooks of either. Every session on this project has two, because each one attaches `ai-cqa` as well. This was tested with a harmless probe: [Issue 16](https://github.com/jeremy-wolff22/days-until/issues/16).
-- **A hook in the session's top folder did run** in that probe. That folder is outside the repository and is made new for every session, so nothing kept in this repository can put a hook there. It was not chosen.
-- **What the owner chose instead:** "don't switch off a check" was put into the check that GitHub runs. That is the search for switched-off checks. Of the rules a fixed rule can check, it was the one not yet covered. "Write the test before the code" is not covered by any tool.
+- **A hook in the session's top folder did run** in that probe. It was not chosen, because that folder is outside the repository. A cloud session starts on a fresh machine, so a hook there would have to be put back by hand in every session.
+- **What the owner chose instead:** "don't switch off a check" was put into the check that GitHub runs. That is the search for switched-off checks. Other rules are still not covered by any tool: for example "write the test before the code", never merging, and never deleting a test.
 - **What this means:** no rule is enforced at the moment Claude edits a file. Rules are enforced later, when GitHub runs the check on the pull request.
 
 ## Which rules a tool enforces
@@ -193,7 +197,7 @@ The program is not installed anywhere. "Release" means a change joins main.
 
 1. The change matches approved requirements.
 2. GitHub's full check passed for the exact version being merged. GitHub blocks the merge if it did not.
-3. If the pull request changes a file in `.github`, `check.py`, `pyproject.toml` or `requirements-dev.txt`, adds a settings file such as `ruff.toml` or `mypy.ini`, or changes or deletes a test file: that change was read line by line.
+3. Every file the pull request changes, adds or deletes was looked at, and none was unexpected. The changes that can weaken the check were read line by line. "The lock on main" gives examples of those; its list is not complete.
 4. If behavior changed: the independent review is done, and its serious findings are fixed and re-checked.
 5. The report is written, and says what was not tested.
 6. `REQUIREMENTS.md`, `README.md` and this page still match the program.
@@ -207,13 +211,14 @@ The program is not installed anywhere. "Release" means a change joins main.
 
 **Look over a pull request** (a proposed change):
 1. Read Claude's report. "Ready for release" and "Your action" come first.
-2. Open the "Files changed" tab. Check that only the files you expect are there.
-3. Be extra careful if the list has one of these:
-   - anything in `.github`, or `check.py`, `pyproject.toml` or `requirements-dev.txt`;
+2. Open the "Files changed" tab. Check that only the files you expect are there. If there is a file you did not expect, stop and ask Claude why it is there.
+3. Be extra careful if the list has one of these. They are examples, not a complete list:
+   - anything in `.github`, or `check.py`, `pyproject.toml`, `requirements-dev.txt` or `.gitignore`;
    - a new settings file, such as `ruff.toml` or `mypy.ini`;
+   - a new file named after a tool, such as `ruff.py` or `mypy.py`;
    - a test file that was changed or deleted. Test files start with `test_`.
 
-   These files decide what the check checks. Ask Claude to explain each changed line, and don't merge until it makes sense to you.
+   Files like these decide what the check checks. Ask Claude to explain each changed line, and don't merge until it makes sense to you.
 4. On the "Conversation" tab, look for a green check mark next to "Full check". If the check failed or has not run, GitHub greys out the merge button. Don't look for a way around that; ask Claude.
 5. If you are happy, merge it yourself.
 
