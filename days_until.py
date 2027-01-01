@@ -28,7 +28,7 @@ def message_for(text: str, today: date) -> str:
         raise ValueError(text)
     year, month, day = (int(part) for part in text.split("-"))
     target = date(year, month, day)
-    days = (target - today).days + 1  # SELF-TEST ONLY: a deliberate wrong answer
+    days = (target - today).days
     if days > 0:
         return f"{count(days)} until {target}."
     if days == 0:
