@@ -77,6 +77,11 @@ class TestTheTypedCommand(unittest.TestCase):
         # Supports requirements 5 and 6.
         self.assertEqual(type_command(), (THE_MESSAGE + "\n", 1))
 
+    def test_typed_command_with_two_dates(self) -> None:
+        # Supports requirements 5 and 6: exactly one date is typed.
+        shown = type_command("2026-12-25", "2026-12-26")
+        self.assertEqual(shown, (THE_MESSAGE + "\n", 1))
+
 
 class TestExtraCases(unittest.TestCase):
     def test_exact_wording_of_the_message(self) -> None:
