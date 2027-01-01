@@ -11,6 +11,7 @@ import io
 import sys
 import tempfile
 import unittest
+from collections.abc import Callable, Mapping
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -73,93 +74,190 @@ class TestRunTests(unittest.TestCase):
         self.assertIn("0 run", counts)
 
 
-# The marks are put together from two pieces here, so that this file does
-# not hold one itself: the search also reads this file.
+# The marks are put together from pieces here, so that this file does not
+# hold one itself: the search also reads this file.
 HASH = "#"
-LOOK_AWAY_COMMENTS = [
+DECORATOR = "no_type_" + "check"
+LOOK_AWAY_MARKS = [
     f"x = 1  {HASH} noqa",
     f"x = 1  {HASH}noqa: E501",
     f"{HASH} ruff: noqa",
+    f"{HASH} ruff: ignore[F401]",
+    f"{HASH} ruff: disable[F401]",
+    f"{HASH} ruff: file-ignore[F401]",
     f"{HASH} flake8: noqa",
+    f"{HASH} isort: off",
+    f"{HASH} isort: skip_file",
+    f"{HASH} yapf: disable",
     f"x = 1  {HASH} type: ignore",
     f"x = 1  {HASH} type: ignore[arg-type]",
     f"x = 1  {HASH}  TYPE:ignore",
     f"{HASH} mypy: ignore-errors",
+    f'{HASH} mypy: disable-error-code="assignment"',
+    f"{HASH} mypy: allow-untyped-defs",
+    f"{HASH} mypy: strict-equality, ignore-errors",
     f"x = 1  {HASH} pyright: ignore",
     f"{HASH} fmt: off",
     f"x = [1,2]  {HASH} fmt: skip",
+    f"@{DECORATOR}",
+    f"from typing import {DECORATOR}",
 ]
-ALLOWED_TO_FAIL = [
+MAY_FAIL_UNSEEN = [
     "        continue-on-error: true",
+    "        continue-on-error: True",
+    "        continue-on-error: ${{ true }}",
+    '        "continue-on-error": true',
+    "        continue-on-error: false  # or is it",
     "      - run: python check.py full || true",
+    "      - run: python check.py full || :",
+    "      - run: python check.py full || exit 0",
+    "      - run: python check.py full||echo failed",
+    "        if: false",
+    "      - if: ${{ false }}",
+    "        \"if\": github.event_name == 'never'",
+    "    IF: false",
 ]
-HARMLESS_LINES = [
+HARMLESS_PYTHON = [
     "x = 1  # a plain comment about types and formats",
     "ignore = 'noqa'",
     "continue_on_error = True",
+    "y = x if x else 2  # if: this is not a workflow file",
+    "z = x or y",
 ]
+HARMLESS_WORKFLOW = [
+    "name: checks",
+    "on: [push, pull_request]",
+    "jobs:",
+    "  full-check:",
+    "    name: Full check",
+    "    steps:",
+    "      - uses: actions/checkout@v7",
+    f"      - name: See if it works  {HASH} noqa",
+    "        continue-on-error: false",
+    "      - run: python check.py full",
+]
+THE_STEP = "      - run: python check.py full\n"
+
+
+def search_with(
+    search: Callable[[Path], list[str]], files: Mapping[str, str | bytes]
+) -> list[str]:
+    """Write the files into a throwaway folder and run a search on it."""
+    with tempfile.TemporaryDirectory() as folder:
+        for name, content in files.items():
+            path = Path(folder, name)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if isinstance(content, bytes):
+                path.write_bytes(content)
+            else:
+                path.write_text(content, encoding="utf-8")
+        return search(Path(folder))
 
 
 class TestSwitchedOffChecks(unittest.TestCase):
-    def search(self, files: dict[str, str]) -> list[str]:
-        """Write the files into a throwaway folder and search it."""
-        with tempfile.TemporaryDirectory() as folder:
-            for name, text in files.items():
-                path = Path(folder, name)
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(text)
-            return check.find_switched_off_checks(Path(folder))
+    def search(self, files: Mapping[str, str | bytes]) -> list[str]:
+        return search_with(check.find_switched_off_checks, files)
 
     def test_a_clean_project_has_none(self) -> None:
         files = {
-            "program.py": "\n".join(HARMLESS_LINES) + "\n",
-            ".github/workflows/tests.yml": "      - run: python check.py full\n",
+            "program.py": "\n".join(HARMLESS_PYTHON) + "\n",
+            ".github/workflows/tests.yml": "\n".join(HARMLESS_WORKFLOW) + "\n",
         }
         self.assertEqual(self.search(files), [])
 
-    def test_each_comment_that_makes_a_tool_look_away_is_found(self) -> None:
-        for comment in LOOK_AWAY_COMMENTS:
-            with self.subTest(comment=comment):
-                found = self.search({"program.py": f"y = 2\n{comment}\n"})
-                self.assertEqual(
-                    found, ["program.py, line 2: a comment that makes a tool look away"]
-                )
+    def test_each_mark_that_makes_a_tool_look_away_is_found(self) -> None:
+        for mark in LOOK_AWAY_MARKS:
+            for name in ("program.py", "notes_on_types.pyi"):
+                with self.subTest(mark=mark, name=name):
+                    found = self.search({name: f"y = 2\n{mark}\n"})
+                    self.assertEqual(
+                        found, [f"{name}, line 2: a mark that makes a tool look away"]
+                    )
 
-    def test_a_step_that_is_allowed_to_fail_is_found(self) -> None:
-        for line in ALLOWED_TO_FAIL:
+    def test_each_step_that_may_fail_or_be_skipped_unseen_is_found(self) -> None:
+        for line in MAY_FAIL_UNSEEN:
             for name in (".github/workflows/tests.yml", ".github/workflows/x.yaml"):
                 with self.subTest(line=line, name=name):
                     found = self.search({name: f"jobs:\n  a:\n{line}\n"})
                     self.assertEqual(
-                        found, [f"{name}, line 3: a step that is allowed to fail"]
+                        found,
+                        [f"{name}, line 3: a step that may fail or be skipped unseen"],
                     )
 
     def test_files_in_folders_are_searched_too(self) -> None:
-        found = self.search({"tools/helper.py": LOOK_AWAY_COMMENTS[0] + "\n"})
-        self.assertEqual(
-            found, ["tools/helper.py, line 1: a comment that makes a tool look away"]
-        )
+        for name in ("tools/helper.py", ".claude/hooks/helper.py", "a/b/c/d.py"):
+            with self.subTest(name=name):
+                found = self.search({name: LOOK_AWAY_MARKS[0] + "\n"})
+                self.assertEqual(
+                    found, [f"{name}, line 1: a mark that makes a tool look away"]
+                )
 
     def test_folders_that_are_not_ours_are_left_out(self) -> None:
-        marked = LOOK_AWAY_COMMENTS[0] + "\n"
-        files = {
-            "venv/lib/tool.py": marked,
-            ".venv/lib/tool.py": marked,
-            ".git/hooks/sample.py": marked,
-            "__pycache__/old.py": marked,
-        }
+        marked = LOOK_AWAY_MARKS[0] + "\n"
+        files = {f"{folder}/lib/tool.py": marked for folder in check.NOT_OURS}
+        files["tools/venv/deep.py"] = marked
+        self.assertEqual(len(files), 7)
         self.assertEqual(self.search(files), [])
 
     def test_other_kinds_of_files_are_left_out(self) -> None:
         files = {
-            "README.md": LOOK_AWAY_COMMENTS[0] + "\n" + ALLOWED_TO_FAIL[0] + "\n",
-            "program.py": ALLOWED_TO_FAIL[0].strip() + "\n",
-            "notes.yml": ALLOWED_TO_FAIL[0] + "\n",
+            "README.md": LOOK_AWAY_MARKS[0] + "\n" + MAY_FAIL_UNSEEN[0] + "\n",
+            "program.py": MAY_FAIL_UNSEEN[0].strip() + "\n",
+            "notes.yml": MAY_FAIL_UNSEEN[0] + "\n",
+            ".github/workflows/readme.txt": MAY_FAIL_UNSEEN[0] + "\n",
+            ".github/workflows/tests.yml": LOOK_AWAY_MARKS[0] + "\n",
         }
         self.assertEqual(self.search(files), [])
 
-    def test_this_project_has_none(self) -> None:
-        self.assertEqual(check.find_switched_off_checks(check.HERE), [])
+    def test_every_mark_in_a_file_is_reported_with_its_own_line(self) -> None:
+        text = f"a = 1\n{LOOK_AWAY_MARKS[0]}\nb = 2\n{LOOK_AWAY_MARKS[10]}\n"
+        self.assertEqual(
+            self.search({"program.py": text}),
+            [
+                "program.py, line 2: a mark that makes a tool look away",
+                "program.py, line 4: a mark that makes a tool look away",
+            ],
+        )
+
+    def test_a_file_that_is_not_proper_text_is_still_searched(self) -> None:
+        broken = b"a = '\xff\xfe'\n" + LOOK_AWAY_MARKS[0].encode() + b"\n"
+        self.assertEqual(
+            self.search({"program.py": broken}),
+            ["program.py, line 2: a mark that makes a tool look away"],
+        )
+
+
+class TestMissingFullCheck(unittest.TestCase):
+    def search(self, files: Mapping[str, str | bytes]) -> list[str]:
+        return search_with(check.find_missing_full_check, files)
+
+    def test_the_plain_step_is_enough(self) -> None:
+        for name in (".github/workflows/tests.yml", ".github/workflows/x.yaml"):
+            with self.subTest(name=name):
+                self.assertEqual(self.search({name: "jobs:\n" + THE_STEP}), [])
+
+    def test_a_step_with_something_added_does_not_count(self) -> None:
+        for extra in ("; true", " | tee log.txt", " || true", " && true", " -v"):
+            with self.subTest(extra=extra):
+                step = THE_STEP.rstrip("\n") + extra + "\n"
+                found = self.search({".github/workflows/tests.yml": step})
+                self.assertEqual(len(found), 1)
+                self.assertIn("python check.py full", found[0])
+
+    def test_another_command_does_not_count(self) -> None:
+        for step in ("      - run: python check.py fast\n", "      - run: true\n", ""):
+            with self.subTest(step=step):
+                found = self.search({".github/workflows/tests.yml": step})
+                self.assertEqual(len(found), 1)
+
+    def test_the_step_in_another_place_does_not_count(self) -> None:
+        files = {
+            "tests.yml": THE_STEP,
+            ".github/tests.yml": THE_STEP,
+            ".github/workflows/notes.txt": THE_STEP,
+            "program.py": 'x = """\n' + THE_STEP + '"""\n',
+        }
+        self.assertEqual(len(self.search(files)), 1)
 
 
 class TestRunSteps(unittest.TestCase):
@@ -196,6 +294,7 @@ class TestMain(unittest.TestCase):
             mock.patch.object(
                 check, "find_switched_off_checks", return_value=list(switched_off)
             ),
+            mock.patch.object(check, "find_missing_full_check", return_value=[]),
             redirect_stdout(out),
         ):
             code = check.main(args)
@@ -235,10 +334,42 @@ class TestMain(unittest.TestCase):
                 self.assertIn("FAILED: Switched-off checks", output)
                 self.assertNotIn("All passed", output)
 
+    def test_a_missing_full_check_step_gives_exit_code_1(self) -> None:
+        out = io.StringIO()
+        with (
+            mock.patch.object(check, "run_steps", return_value=[]),
+            mock.patch.object(check, "find_switched_off_checks", return_value=[]),
+            mock.patch.object(
+                check, "find_missing_full_check", return_value=["NO STEP"]
+            ),
+            redirect_stdout(out),
+        ):
+            code = check.main(["fast"])
+        self.assertEqual(code, 1)
+        self.assertIn("NO STEP", out.getvalue())
+        self.assertIn("FAILED: Switched-off checks", out.getvalue())
+
+    def test_both_searches_are_made_in_this_project(self) -> None:
+        with (
+            mock.patch.object(check, "run_steps", return_value=[]),
+            mock.patch.object(
+                check, "find_switched_off_checks", return_value=[]
+            ) as marks,
+            mock.patch.object(
+                check, "find_missing_full_check", return_value=[]
+            ) as step,
+            redirect_stdout(io.StringIO()),
+        ):
+            check.main(["fast"])
+        marks.assert_called_once_with(check.HERE)
+        step.assert_called_once_with(check.HERE)
+
     def test_the_fast_check_does_not_run_the_tests(self) -> None:
         with (
             mock.patch.object(check, "run_steps", return_value=[]),
             mock.patch.object(check, "run_tests") as run_tests,
+            mock.patch.object(check, "find_switched_off_checks", return_value=[]),
+            mock.patch.object(check, "find_missing_full_check", return_value=[]),
             redirect_stdout(io.StringIO()),
         ):
             self.assertEqual(check.main(["fast"]), 0)
