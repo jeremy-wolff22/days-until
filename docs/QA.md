@@ -3,7 +3,7 @@
 This page says how the program is tested and reviewed, and which rules a tool really enforces.
 
 - **Process:** this project follows **AI-CQA version 3**. AI-CQA is the owner's process for building and checking apps with Claude. It is kept in a private repository, `ai-cqa`.
-- **Setup so far:** Setup A0, the documents and rules. Setup A1, the automatic checks and the lock on main.
+- **Setup so far:** Setup A0, the documents and rules, is done. Setup A1, the automatic checks and the lock on main, is built: all three groups, each with its own self-test. The short review that AI-CQA asks for at the end of a setup step comes at the end of session 3. Its result is not on this page.
 - **This repository is public.** Anyone can read its files, commits, pull requests and Issues. Nothing personal, and no password or key, may be put in any of them.
 
 ## Starting point
@@ -20,7 +20,7 @@ It was done in session 3, before Setup A1, on main at `152aa39`. Two fresh revie
 - **The review of the code and tests** found 2 material and 4 minor problems.
   - Material 1: no test checked the real wording of the bad-input message. The tests borrowed the message from the program itself.
   - Material 2: no test ran the program the way a person types it.
-- **Both material problems are fixed** by seven extra tests, in `test_extra.py`. A fresh reviewer reviewed those tests and found no material problem.
+- **Both material problems are fixed** by extra tests, in `test_extra.py`. A fresh reviewer reviewed six of them and found no material problem. The seventh was added after that review, to fix one of its minor findings. No reviewer has seen that one test.
 - **The minor findings:**
   - Fixed: GitHub now runs the checks on pull requests too. Tests now cover extra characters after the date and digits that are not 0 to 9.
   - Open, because they need a change to the requirements: [Issue 21](https://github.com/jeremy-wolff22/days-until/issues/21), [Issue 5](https://github.com/jeremy-wolff22/days-until/issues/5), [Issue 8](https://github.com/jeremy-wolff22/days-until/issues/8). They wait for the owner's next AI-CQA chat.
@@ -43,6 +43,7 @@ It was done in session 3, before Setup A1, on main at `152aa39`. Two fresh revie
   - 18 in `test_days_until.py`: one for each row of the Tests table in `REQUIREMENTS.md`.
   - 7 in `test_extra.py`: the extra tests from the first independent review. They have no rows in `REQUIREMENTS.md` yet: [Issue 14](https://github.com/jeremy-wolff22/days-until/issues/14).
   - 30 in `test_check.py`: tests of `check.py` itself.
+- **Two checks are looser for one file.** For `test_days_until.py`, one linter style rule is off ([Issue 11](https://github.com/jeremy-wolff22/days-until/issues/11)), and the type check does not ask for type notes. The reason: those 18 tests must not be edited without an approved requirement change. Both settings are in `pyproject.toml`.
 - **A hole is a failure.** The full check fails if any test is skipped, is marked "expected to fail", or if no test ran.
 - **Same answer every day:** each test sets its own "today". The only exception is the four tests that type the real command: they run on the computer's real date. The one that types a good date works out the expected answer itself.
 - **On GitHub:** the full check runs on every push and on every pull request, on Linux with Python 3.12.
@@ -92,11 +93,19 @@ The owner set it in session 3. It is a GitHub setting, called a branch protectio
 
 **What was tested:**
 - A pull request with a test that fails on purpose: its check failed, and GitHub gave it the status "blocked". It was closed, not merged ([pull request 19](https://github.com/jeremy-wolff22/days-until/pull/19)).
-- A pull request whose check passed: GitHub gave it the status "clean", which means it may be merged.
+- A pull request whose check passed: GitHub gave it the status "clean", which means it may be merged. That was [pull request 20](https://github.com/jeremy-wolff22/days-until/pull/20), before the merge test. The status was read from GitHub at that moment; GitHub keeps no record of it.
 
 **What was not tested:** a push straight to main, and a try to merge the blocked pull request. Sessions are not allowed to do either. That GitHub refuses them is known from the setting, not from a try.
 
-**One gap in the lock.** The check that must pass is made of files in this repository: the GitHub workflow file, `check.py`, `pyproject.toml` and `requirements-dev.txt`. A pull request can change those files too. One such change was tried on a test branch: the full check step was told to hide its own result. The log said FAILED, but GitHub showed a pass. So the lock only holds if somebody reads changes to these files. The user guide below says how.
+**The lock does not ask that a branch is up to date with main.** Two changes can each pass alone and still break main together. Step 9 of the release checklist covers this: after each merge, GitHub's full check must pass on main.
+
+**One gap in the lock.** The check that must pass is made of files in this repository, and a pull request can change those files too. These changes can weaken the check without GitHub blocking them:
+
+- a change to the GitHub workflow file, `check.py`, `pyproject.toml` or `requirements-dev.txt`;
+- a new settings file for one of the tools, such as `ruff.toml` or `mypy.ini`;
+- a test file that is changed or deleted.
+
+One such change was tried on a test branch: the full check step was told to hide its own result. The log said FAILED, but [GitHub showed a pass](https://github.com/jeremy-wolff22/days-until/actions/runs/53119064022). So the lock only holds if somebody reads these changes. The user guide below says how.
 
 ## The merge test
 
@@ -111,9 +120,10 @@ AI-CQA asks: can Claude still merge its own pull request, once main is locked?
 
 AI-CQA asks for a tool inside Claude Code that stops Claude at the moment it breaks a rule: Probity, or a few small hooks. A hook is an automatic rule that runs before Claude changes a file or runs a command. This project has neither.
 
-- **Probity** was not used. Its rule "write the test before the code" is judged by an AI, and AI-CQA allows only its fixed rules. It also needs a second programming language.
-- **Hooks** do not work here. Hooks kept in a repository do not run in a Claude Code cloud session that has two repositories attached. Every session on this project has two, because each one attaches `ai-cqa` as well. This was tested with a harmless probe: [Issue 16](https://github.com/jeremy-wolff22/days-until/issues/16).
-- **What the owner chose instead:** the one rule not covered elsewhere, "don't switch off a check", was put into the check that GitHub runs. That is the search for switched-off checks.
+- **Probity** was not used. Its rule "write the test before the code" is judged by an AI, and AI-CQA allows only its fixed rules. It also needs a second programming language. And it is built on hooks, so the next point holds for it too.
+- **Hooks kept in this repository do not run.** A Claude Code cloud session that has two repositories attached does not run the hooks of either. Every session on this project has two, because each one attaches `ai-cqa` as well. This was tested with a harmless probe: [Issue 16](https://github.com/jeremy-wolff22/days-until/issues/16).
+- **A hook in the session's top folder did run** in that probe. That folder is outside the repository and is made new for every session, so nothing kept in this repository can put a hook there. It was not chosen.
+- **What the owner chose instead:** "don't switch off a check" was put into the check that GitHub runs. That is the search for switched-off checks. Of the rules a fixed rule can check, it was the one not yet covered. "Write the test before the code" is not covered by any tool.
 - **What this means:** no rule is enforced at the moment Claude edits a file. Rules are enforced later, when GitHub runs the check on the pull request.
 
 ## Which rules a tool enforces
@@ -133,12 +143,12 @@ Everything a tool enforces here, it enforces through the full check and the lock
 | Never change the requirements to fit wrong code | Instructions only | This needs judgment. |
 | Never say a test passed without evidence | Instructions only | GitHub's run gives the evidence, but nothing forces a report to link to it. |
 | Report passed, failed, skipped, blocked, flaky and not-run tests separately | Instructions only | Reports are written by Claude. The full check prints how many tests ran, passed, failed and were skipped. Flaky means a test needed a second run to pass. |
-| Don't hide failures with retries, fake parts or silenced errors | Partly enforced | The search stops the marks it knows: comments that make a tool look away, and workflow lines that can hide a failed step. It cannot know every way. Fake parts inside a test are not looked for. |
+| Don't hide failures with retries, fake parts or silenced errors | Partly enforced | The search stops the marks it knows: comments that make a tool look away, and workflow lines that can hide a failed step. It cannot know every way. Retries, silenced errors and fake parts inside the code or inside a test are not looked for. |
 | Test what the program does, not just that its parts exist | Instructions only | This needs judgment. The reviewer checks it. |
 | Show that each new test fails without the change, or say why not | Instructions only | No tool checks this. The tool that could is Probity, and its rule for this is judged by an AI. |
 | Don't treat a coverage number as proof | Instructions only | This is about how results are described. Coverage is not measured here. |
 | Use safe test data, and never real passwords or real data | Instructions only | No tool checks this. The risk is low: the program stores nothing and uses no accounts. |
-| Never change the test setup, the GitHub test run or the rules that block a merge to get around a failure | Partly enforced | The search stops the changes it knows, and wants the full check step to be in the workflow file with nothing added. A change to `pyproject.toml`, to `check.py` or to the lock's settings is not stopped. Sessions are told never to change a setting; whether Claude's access could change the lock was not tested. |
+| Never change the test setup, the GitHub test run or the rules that block a merge to get around a failure | Partly enforced | The search stops the changes it knows, and wants the full check step to be in the workflow file with nothing added. A change to `pyproject.toml`, to `check.py` or to the lock's settings is not stopped. In session 3, the owner's instructions for that session said never to change a setting. `CLAUDE.md` has no such rule. Whether Claude's access could change the lock was not tested. |
 | Never accept a failed check in silence, or call unfinished checking finished | Partly enforced | GitHub blocks the merge of a pull request whose full check failed. What a report says still depends on Claude. |
 
 ### Process rules
@@ -151,7 +161,7 @@ Everything a tool enforces here, it enforces through the full check and the lock
 | The owner approves before anything goes live | Instructions only | Nothing on GitHub requires an approval, and the lock asks for none. |
 | Claude never merges its own pull request | Instructions only | Tested: Claude can merge. See "The merge test". |
 | AI-CQA stays independent: no app changes it | Instructions only | Apps are told to attach `ai-cqa` read-only. |
-| `ai-cqa` itself is protected | Instructions only | Its main branch is not locked: it is private, and a lock there needs GitHub Pro. In session 3, `ai-cqa` came attached by the session's own setup, and the access looked like write access. That was not tested, and nothing was written there. |
+| `ai-cqa` itself is protected | Instructions only | Read-only access and a lock on its main branch are the two guards AI-CQA names, and both are only partial guards. Here neither was in place in session 3. Its main branch is not locked: it is private, and a lock there needs GitHub Pro. And `ai-cqa` came attached by the session's own setup, with access that looked like write access. That was not tested, and nothing was written there. |
 
 ## Where this project differs from AI-CQA version 3
 
@@ -160,7 +170,8 @@ Everything a tool enforces here, it enforces through the full check and the lock
 1. **Requirements are written and reviewed in AI-CQA chats, not here.** Sessions in this repository build what those requirements say.
    - This overrides a rule in AI-CQA section 10, which says AI-CQA chats never read an app's content.
    - The requirements file itself stays in this repository, as AI-CQA section 2 asks.
-   - The order is: the requirements are written, then checked independently, then approved by the owner. The independent check comes before the approval. Where that check runs for new requirements is not settled yet: in the AI-CQA chat, or in a session here.
+   - The order is: the requirements are written, then checked independently, then approved by the owner. The independent check comes before the approval. Only approved text is brought here.
+   - The requirements that existed already were the exception: their independent check came after the approval, and it ran in a session here. See "The first independent review".
    - How approved requirements get here: the owner pastes the approved text into a session, which saves it word for word. The session then compares the file with the pasted text, and the owner looks it over in the pull request.
 2. **The reviewer's instructions and the report template are drafts, being tried here first.** AI-CQA expects them to be in `ai-cqa` already. Until they are, the owner pastes them into each session. They are not kept in this repository.
 3. **The requirements have no "Test" column.** The "Proves" column gives the same link the other way round, as explained above. The owner chose to leave the file as it is during Setup A0.
@@ -173,7 +184,8 @@ Everything a tool enforces here, it enforces through the full check and the lock
 
 8. **There is no brief and no design note.** AI-CQA makes these its stages 1 and 3. No next step is planned. The owner has not yet chosen between accepting this and planning the work; it is a question for the next AI-CQA chat.
 9. **The code was built before Setup A0.** AI-CQA expects Setup A0 to come first. This is also why the first independent review came late.
-10. **The reviewers were not fully cut off.** Each reviewer is a fresh helper that gets only the files it needs. But each one reported that its session also showed it this project's `CLAUDE.md`, and some saw a few lines of the session's chat. None said it used them.
+10. **`ai-cqa` was not attached read-only in session 3.** AI-CQA asks for read-only access. The session's own setup attached it, and the access looked like write access. Nothing was written there. See the last row of the process rules.
+11. **The reviewers were not fully cut off.** Each reviewer is a fresh helper that gets only the files it needs. But each one reported that its session also showed it this project's `CLAUDE.md`, and some saw a few lines of the session's chat. None said it used them.
 
 ## Release checklist
 
@@ -181,7 +193,7 @@ The program is not installed anywhere. "Release" means a change joins main.
 
 1. The change matches approved requirements.
 2. GitHub's full check passed for the exact version being merged. GitHub blocks the merge if it did not.
-3. If the pull request changes a file in `.github`, `check.py`, `pyproject.toml` or `requirements-dev.txt`: that change was read line by line.
+3. If the pull request changes a file in `.github`, `check.py`, `pyproject.toml` or `requirements-dev.txt`, adds a settings file such as `ruff.toml` or `mypy.ini`, or changes or deletes a test file: that change was read line by line.
 4. If behavior changed: the independent review is done, and its serious findings are fixed and re-checked.
 5. The report is written, and says what was not tested.
 6. `REQUIREMENTS.md`, `README.md` and this page still match the program.
@@ -196,7 +208,12 @@ The program is not installed anywhere. "Release" means a change joins main.
 **Look over a pull request** (a proposed change):
 1. Read Claude's report. "Ready for release" and "Your action" come first.
 2. Open the "Files changed" tab. Check that only the files you expect are there.
-3. If one of these is in the list, be extra careful: anything in `.github`, `check.py`, `pyproject.toml` or `requirements-dev.txt`. These files decide what the check checks. Ask Claude to explain each changed line, and don't merge until it makes sense to you.
+3. Be extra careful if the list has one of these:
+   - anything in `.github`, or `check.py`, `pyproject.toml` or `requirements-dev.txt`;
+   - a new settings file, such as `ruff.toml` or `mypy.ini`;
+   - a test file that was changed or deleted. Test files start with `test_`.
+
+   These files decide what the check checks. Ask Claude to explain each changed line, and don't merge until it makes sense to you.
 4. On the "Conversation" tab, look for a green check mark next to "Full check". If the check failed or has not run, GitHub greys out the merge button. Don't look for a way around that; ask Claude.
 5. If you are happy, merge it yourself.
 
