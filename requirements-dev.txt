@@ -1,0 +1,3 @@
+# Tools for checking the code. The program itself needs only Python.
+ruff==0.17.8
+mypy==2.5.0

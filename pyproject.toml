@@ -1,0 +1,28 @@
+# Settings for the checking tools. The program itself needs none of this.
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+# E, W: layout slips. F: mistakes such as unused names. B: likely bugs.
+# I: the order of imports. UP: old spellings. SIM: needlessly complex code.
+select = ["E", "W", "F", "B", "I", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# UP017 asks for a newer spelling of "UTC" in test 7.1. It is style only.
+# The 18 tests that match REQUIREMENTS.md must not be edited, so this one
+# rule is off for this one file.
+"test_days_until.py" = ["UP017"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["."]
+strict = true
+
+[[tool.mypy.overrides]]
+# These tests have no type notes and must not be edited. Their code is
+# still checked, but type notes are not demanded of them.
+module = "test_days_until"
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false
