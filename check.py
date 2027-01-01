@@ -7,10 +7,22 @@
 The full check passes only if every test ran and passed. A skipped test,
 or no tests at all, makes it fail: a check with a hole in it is not complete.
 
-"Switched-off checks" are marks that tell a tool to look away: a comment
-that makes the linter, the type check or the layout check skip a line or a
-file, and a step in the GitHub file that is allowed to fail. Fix the problem
-the tool reports instead.
+"Switched-off checks" are marks that tell a tool to look away. Fix the
+problem the tool reports instead. The search looks for:
+
+  - in Python files: a mark that makes the linter, the type check or the
+    layout check skip a line, a function or a file;
+  - in the GitHub workflow files: a step that may fail or be skipped without
+    the run failing;
+  - and it wants one workflow step that is exactly "python check.py full".
+
+The search is strict on purpose. It reads each line as plain text, so it
+also stops on a harmless line that only looks like a mark, for example one
+inside quotes. Reword such a line.
+
+It is a search, not a lock. It does not read settings files: a rule that is
+taken out of pyproject.toml, or a new settings file, is not found. Those
+changes show in the pull request and need a reviewer's eye.
 
 The tools must be installed first:
 
@@ -19,6 +31,7 @@ The tools must be installed first:
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -36,21 +49,29 @@ STATIC_STEPS = [
 ]
 MODES = ("fast", "full")
 
-# Comments that make a checking tool skip a line or a whole file.
-LOOK_AWAY_COMMENT = re.compile(
-    r"#\s*(?:(?:ruff|flake8)\s*:\s*)?noqa"
+# Marks in Python files that make a checking tool skip something: a bare
+# "ignore this line" comment, any comment that gives one of the tools an
+# instruction, and the decorator that switches type checking off.
+LOOK_AWAY_MARK = re.compile(
+    r"#\s*noqa"
     r"|#\s*type\s*:\s*ignore"
-    r"|#\s*mypy\s*:\s*ignore-errors"
-    r"|#\s*pyright\s*:\s*ignore"
-    r"|#\s*fmt\s*:\s*(?:off|skip)",
+    r"|#\s*(?:ruff|flake8|isort|yapf|fmt|mypy|pyright)\s*:"
+    r"|\bno_type[_]check\b",
     re.IGNORECASE,
 )
-# Ways to let a step in a GitHub workflow file fail without failing the run.
-ALLOWED_TO_FAIL = re.compile(
-    r"continue-on-error\s*:\s*true|\|\|\s*true\b", re.IGNORECASE
+# Lines in a GitHub workflow file that let a step fail, or skip it, without
+# the run failing: "or else" after a command, "continue-on-error" set to
+# anything but a plain false, and any "if:" condition.
+MAY_FAIL_UNSEEN = re.compile(
+    r"\|\|"
+    r"|continue-on-error(?![\"']?\s*:\s*false\s*$)"
+    r"|^\s*(?:-\s*)?[\"']?if[\"']?\s*:",
+    re.IGNORECASE,
 )
-# Folders that are not this project's own code.
-NOT_OURS = ("venv", "__pycache__")
+# The one step a workflow file must hold, with nothing added to it.
+FULL_CHECK_STEP = "- run: python check.py full"
+# Folders that are not this project's own files.
+NOT_OURS = (".git", ".venv", "venv", "__pycache__", ".mypy_cache", ".ruff_cache")
 
 
 def run_steps(steps: list[tuple[str, list[str]]]) -> list[str]:
@@ -87,36 +108,48 @@ def run_tests(folder: Path, stream: TextIO | None = None) -> tuple[bool, str]:
     return ran > 0 and passed == ran, counts
 
 
-def project_files(folder: Path) -> list[Path]:
-    """Return the project's own files: no tool folders, no hidden folders.
+def project_files(folder: Path) -> list[tuple[str, list[str]]]:
+    """Return (name, lines) for each of the project's own files we search.
 
-    The .github folder is hidden, but it is ours, so it is kept.
+    Those are the Python files and the GitHub workflow files, in every
+    folder but the ones named in NOT_OURS.
     """
     found = []
-    for path in sorted(folder.rglob("*")):
-        above = path.relative_to(folder).parts[:-1]
-        hidden = any(part.startswith(".") and part != ".github" for part in above)
-        if path.is_file() and not hidden and not any(p in NOT_OURS for p in above):
-            found.append(path)
+    for here, folders, files in os.walk(folder):
+        folders[:] = sorted(name for name in folders if name not in NOT_OURS)
+        for file in sorted(files):
+            path = Path(here, file)
+            name = path.relative_to(folder).as_posix()
+            if path.suffix in (".py", ".pyi") or is_workflow_file(name):
+                text = path.read_text(encoding="utf-8", errors="replace")
+                found.append((name, text.splitlines()))
     return found
+
+
+def is_workflow_file(name: str) -> bool:
+    return name.startswith(".github/workflows/") and name.endswith((".yml", ".yaml"))
 
 
 def find_switched_off_checks(folder: Path) -> list[str]:
     """Return one line of plain text for each switched-off check in a folder."""
     found = []
-    for path in project_files(folder):
-        name = path.relative_to(folder).as_posix()
-        if path.suffix == ".py":
-            pattern, what = LOOK_AWAY_COMMENT, "a comment that makes a tool look away"
-        elif name.startswith(".github/workflows/") and path.suffix in (".yml", ".yaml"):
-            pattern, what = ALLOWED_TO_FAIL, "a step that is allowed to fail"
+    for name, lines in project_files(folder):
+        if is_workflow_file(name):
+            pattern, what = MAY_FAIL_UNSEEN, "a step that may fail or be skipped unseen"
         else:
-            continue
-        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            pattern, what = LOOK_AWAY_MARK, "a mark that makes a tool look away"
         for number, line in enumerate(lines, start=1):
             if pattern.search(line):
                 found.append(f"{name}, line {number}: {what}")
     return found
+
+
+def find_missing_full_check(folder: Path) -> list[str]:
+    """Return one line of plain text if no workflow file runs the full check."""
+    for name, lines in project_files(folder):
+        if is_workflow_file(name) and FULL_CHECK_STEP in (x.strip() for x in lines):
+            return []
+    return [f'.github/workflows: no file has the plain step "{FULL_CHECK_STEP}"']
 
 
 def main(args: list[str]) -> int:
@@ -127,7 +160,7 @@ def main(args: list[str]) -> int:
     mode = args[0]
     failed = run_steps(STATIC_STEPS)
     print("\n=== Switched-off checks ===", flush=True)
-    switched_off = find_switched_off_checks(HERE)
+    switched_off = find_switched_off_checks(HERE) + find_missing_full_check(HERE)
     if switched_off:
         print("\n".join(switched_off))
         failed.append("Switched-off checks")
