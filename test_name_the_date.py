@@ -1,4 +1,4 @@
-"""Tests for rows 5.15, 5.16, 6.2, 7.2 and 8.1 to 10.5 of the Tests table.
+"""Tests for rows 5.15, 5.16, 6.2, 7.2 and 8.1 to 10.9 of the Tests table.
 
 One test for each row of the table in REQUIREMENTS.md. Each test's name
 starts with its row's number.
@@ -214,6 +214,24 @@ class TestANameDoesNotChangeTheDateRules(unittest.TestCase):
 
     def test_10_5_a_second_date_with_spaces_around_it(self) -> None:
         self.assertEqual(call_main(["2026-12-25", " 2026-12-26 "]), BAD)
+
+    def test_10_6_three_dates(self) -> None:
+        shown = call_main(["2026-12-25", "2026-12-26", "2026-12-27"])
+        self.assertEqual(shown, BAD)
+
+    def test_10_7_the_second_and_third_date_inside_one_pair_of_quotes(self) -> None:
+        shown = call_main(["2026-12-25", "2026-12-26 2026-12-27"])
+        self.assertEqual(shown, BAD)
+
+    def test_10_8_four_dates_and_one_is_not_a_real_date(self) -> None:
+        shown = call_main(["2026-12-25", "2026-12-26", "2026-02-30", "2026-12-28"])
+        self.assertEqual(shown, BAD)
+
+    def test_10_9_dates_and_one_other_word(self) -> None:
+        shown = call_main(["2026-12-25", "2026-12-26", "2026-12-27", "Trip"])
+        self.assertEqual(
+            shown, good("9 days until 2026-12-26 2026-12-27 Trip (2026-12-25).")
+        )
 
 
 if __name__ == "__main__":
