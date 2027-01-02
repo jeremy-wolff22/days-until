@@ -1,5 +1,7 @@
 # How Days Until is checked
 
+> **The rules changed.** This project no longer follows AI-CQA. The rules are now in `CLAUDE.md`. Where this page disagrees with `CLAUDE.md`, `CLAUDE.md` is right. What this page says about AI-CQA is history. The requirements that already exist keep their "Proves" column. New ones get a "Test" column.
+
 This page says how the program is tested and reviewed, and which rules a tool really enforces.
 
 - **Process:** this project follows **AI-CQA version 3**. AI-CQA is the owner's process for building and checking apps with Claude. It is kept in a private repository, `ai-cqa`.
