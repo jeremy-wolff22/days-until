@@ -73,7 +73,8 @@ def main(args: list[str], today: date | None = None) -> int:
         if not args:
             raise ValueError("no date was typed")
         name = clean_name(args[1:])
-        if name and all(DATE_FORM.fullmatch(word) for word in name.split()):
+        ends = name.split()[:1] + name.split()[-1:]
+        if name and all(DATE_FORM.match(word) for word in ends):
             raise ValueError("the name is made only of dates")
         show(message_for(args[0], today, name))
     except ValueError:
