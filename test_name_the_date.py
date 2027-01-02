@@ -1,4 +1,4 @@
-"""Tests for rows 5.15, 5.16, 6.2, 7.2 and 8.1 to 10.9 of the Tests table.
+"""Tests for rows 5.15, 5.16, 6.2, 7.2 and 8.1 to 10.11 of the Tests table.
 
 One test for each row of the table in REQUIREMENTS.md. Each test's name
 starts with its row's number.
@@ -231,6 +231,16 @@ class TestANameDoesNotChangeTheDateRules(unittest.TestCase):
         shown = call_main(["2026-12-25", "2026-12-26", "2026-12-27", "Trip"])
         self.assertEqual(
             shown, good("9 days until 2026-12-26 2026-12-27 Trip (2026-12-25).")
+        )
+
+    def test_10_10_a_name_that_only_starts_like_a_date(self) -> None:
+        shown = call_main(["2026-12-25", "2026-12-26th"])
+        self.assertEqual(shown, good("9 days until 2026-12-26th (2026-12-25)."))
+
+    def test_10_11_a_word_that_is_not_a_date_between_two_dates(self) -> None:
+        shown = call_main(["2026-12-25", "2026-12-26", "and", "2026-12-27"])
+        self.assertEqual(
+            shown, good("9 days until 2026-12-26 and 2026-12-27 (2026-12-25).")
         )
 
 
