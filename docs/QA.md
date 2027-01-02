@@ -41,10 +41,10 @@ It was done in session 3, before Setup A1, on main at `152aa39`. Two fresh revie
 - **The code layout check** (Ruff) makes sure the code is laid out in one fixed way.
 - **The type check** (mypy) makes sure each value is the kind of thing the code says it is, for example a number and not text.
 - **The search for switched-off checks** looks for marks that tell one of these tools to look away, and for lines in the GitHub workflow file that can hide a failed step. The workflow file tells GitHub what to run.
-- **The tests:** 84 in all.
+- **The tests:** 86 in all.
   - 18 in `test_days_until.py`: the 18 oldest rows of the Tests table in `REQUIREMENTS.md`, 1.1 to 7.1.
   - 7 in `test_extra.py`: rows 1.3 and 5.9 to 5.14. They came from the first independent review.
-  - 29 in `test_name_the_date.py`: rows 5.15, 5.16, 6.2, 7.2 and 8.1 to 10.9. Most are for giving the date a name.
+  - 31 in `test_name_the_date.py`: rows 5.15, 5.16, 6.2, 7.2 and 8.1 to 10.11. Most are for giving the date a name.
   - 30 in `test_check.py`: tests of `check.py` itself. They have no rows in the table.
 - **Two checks are looser for one file.** For `test_days_until.py`, one linter style rule is off ([Issue 11](https://github.com/jeremy-wolff22/days-until/issues/11)), and the type check does not ask for type notes. The reason: those 18 tests must not be edited without an approved requirement change. Both settings are in `pyproject.toml`.
 - **A hole is a failure.** The full check fails if any test is skipped, is marked "expected to fail", or if no test ran.
@@ -67,8 +67,8 @@ AI-CQA asks for a "Test" column beside each requirement. `REQUIREMENTS.md` has t
 | 6 | 1.3, 5.5, 5.6, 5.7, 5.10, 5.13, 5.14, 5.15, 5.16, 6.1, 6.2 |
 | 7 | 7.1, 7.2 |
 | 8 | 8.1, 8.2, 8.3, 8.4, 8.5, 8.6 |
-| 9 | 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 10.9 |
-| 10 | 5.8, 5.11, 9.8, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9 |
+| 9 | 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 10.9, 10.10, 10.11 |
+| 10 | 5.8, 5.11, 9.8, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10, 10.11 |
 | 11 | 1.3, 5.9, 5.10, 5.11, 8.6, 9.9, 9.10 |
 
 If this table and `REQUIREMENTS.md` ever disagree, `REQUIREMENTS.md` is right. Requirement 11 is also checked by every test in `test_name_the_date.py`: `REQUIREMENTS.md` says how, under its Tests table.

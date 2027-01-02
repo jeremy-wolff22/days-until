@@ -95,9 +95,11 @@ Each test has one input and its own number. "The message" means requirement 5's 
 | 10.7 | 5, 10 | 2026-12-16 | 2026-12-25 "2026-12-26 2026-12-27" (the second and third date inside one pair of quotes) | The message | 1 | Quotes make no difference. |
 | 10.8 | 5, 10 | 2026-12-16 | 2026-12-25 2026-12-26 2026-02-30 2026-12-28 (four dates) | The message | 1 | The third one is in the date form, though it is not a real date. |
 | 10.9 | 9, 10 | 2026-12-16 | 2026-12-25 2026-12-26 2026-12-27 Trip | 9 days until 2026-12-26 2026-12-27 Trip (2026-12-25). | 0 | One word is not a date, so the name is fine. |
+| 10.10 | 9, 10 | 2026-12-16 | 2026-12-25 2026-12-26th | 9 days until 2026-12-26th (2026-12-25). | 0 | The name only starts like a date. It has extra letters, so it is not in the date form, and the name is fine. |
+| 10.11 | 9, 10 | 2026-12-16 | 2026-12-25 2026-12-26 and 2026-12-27 (no quotes) | 9 days until 2026-12-26 and 2026-12-27 (2026-12-25). | 0 | The word in the middle of the name is not in the date form, so the name is fine. |
 
 How the tests compare the output:
 - Tests that start the program as a real command (1.3, 5.9, 5.10, 5.11, 8.6, 9.9, 9.10) take normal output and error output together and compare them exactly: the expected line, one line break, and nothing else. So any extra text on error output makes them fail. They cannot tell which of the two outputs the answer came from; the tests in the third group below check that.
 - Tests 5.12, 5.13 and 5.14 compare normal output exactly. They do not look at error output.
-- Tests 5.15, 5.16, 6.2, 7.2, 8.1 to 8.5, 9.1 to 9.8 and 10.1 to 10.9 compare normal output exactly, and check that error output is empty. They prove requirement 11 too, though the table names it only on the real-command rows.
+- Tests 5.15, 5.16, 6.2, 7.2, 8.1 to 8.5, 9.1 to 9.8 and 10.1 to 10.11 compare normal output exactly, and check that error output is empty. They prove requirement 11 too, though the table names it only on the real-command rows.
 - The 18 oldest tests (1.1, 1.2, 2.1, 3.1, 3.2, 4.1 to 4.3, 5.1 to 5.8, 6.1, 7.1) ignore blank characters at the start and end of normal output. They do not look at error output.
